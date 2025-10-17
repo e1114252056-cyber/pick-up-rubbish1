@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SDGs 不塑永續-淨灘</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: "Noto Sans TC", sans-serif;
+      overflow: hidden;
+    }
+
+    body {
+      background: url("https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1950&q=80")
+        no-repeat center center / cover;
+    }
+
+    header {
+      position: fixed;
+      top: 10px;
+      left: 20px;
+      font-size: 28px;
+      font-weight: 900;
+      color: #0b3d91;
+      text-shadow: 2px 2px 4px rgba(255, 255, 255, 0.8);
+      z-index: 10;
+    }
+
+    .scoreboard {
+      position: fixed;
+      top: 10px;
+      right: 20px;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 8px 14px;
+      border-radius: 10px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+      font-weight: 700;
+      color: #0b3d91;
+      z-index: 10;
+    }
+
+    .game-area {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .trash {
+      position: absolute;
+      cursor: pointer;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      user-select: none;
+    }
+
+    .trash img {
+      width: 50px;
+      height: 50px;
+      pointer-events: none;
+    }
+
+    .trash.small img { width: 35px; height: 35px; }
+    .trash.medium img { width: 50px; height: 50px; }
+    .trash.large img { width: 70px; height: 70px; }
+
+    .trash.collected {
+      transform: scale(0.3) rotate(15deg);
+      opacity: 0;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      color: #fff;
+      font-size: 28px;
+      font-weight: bold;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      z-index: 20;
+    }
+
+    .overlay.show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .overlay button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #0b60d1;
+      color: white;
+    }
+
+    .float-text {
+      position: absolute;
+      font-size: 18px;
+      font-weight: bold;
+      color: #ff6600;
+      pointer-events: none;
+      transition: transform 0.7s ease, opacity 0.7s ease;
+    }
+  </style>
+</head>
+<body>
+  <header>SDGs 不塑永續-淨灘</header>
+  <div class="scoreboard">
+    分數：<span id="score">0</span>　已撿：<span id="collected">0</span>/50
+  </div>
+
+  <div class="game-area" id="game"></div>
+
+  <div class="overlay" id="overlay">
+    <div>任務成功！</div>
+    <button id="nextBtn">前往下一關</button>
+  </div>
+
+  <script>
+    const TRASH_TYPES = [
+      { name: "保特瓶", src: "https://cdn-icons-png.flaticon.com/512/1047/1047711.png", size: "medium", points: 10 },
+      { name: "紙類", src: "https://cdn-icons-png.flaticon.com/512/891/891462.png", size: "small", points: 5 },
+      { name: "餐盒", src: "https://cdn-icons-png.flaticon.com/512/992/992754.png", size: "medium", points: 12 },
+      { name: "塑膠袋", src: "https://cdn-icons-png.flaticon.com/512/744/744465.png", size: "small", points: 6 },
+      { name: "保麗龍", src: "https://cdn-icons-png.flaticon.com/512/616/616408.png", size: "large", points: 15 },
+      { name: "飲料杯", src: "https://cdn-icons-png.flaticon.com/512/2935/2935436.png", size: "small", points: 8 },
+      { name: "漂流雜物", src: "https://cdn-icons-png.flaticon.com/512/616/616554.png", size: "large", points: 20 }
+    ];
+
+    const TOTAL = 50;
+    let score = 0;
+    let collected = 0;
+    const game = document.getElementById("game");
+    const scoreEl = document.getElementById("score");
+    const collectedEl = document.getElementById("collected");
+    const overlay = document.getElementById("overlay");
+
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+
+    function spawnTrash() {
+      for (let i = 0; i < TOTAL; i++) {
+        const type = TRASH_TYPES[Math.floor(Math.random() * TRASH_TYPES.length)];
+        const el = document.createElement("div");
+        el.className = "trash " + type.size;
+        const img = document.createElement("img");
+        img.src = type.src;
+        el.appendChild(img);
+        el.style.left = rand(5, 95) + "%";
+        el.style.top = rand(60, 90) + "%";
+        el.style.transform = `rotate(${rand(-40, 40)}deg)`;
+        el.dataset.points = type.points;
+        el.addEventListener("click", onCollect);
+        game.appendChild(el);
+      }
+    }
+
+    function onCollect(e) {
+      const el = e.currentTarget;
+      if (el.classList.contains("collected")) return;
+      el.classList.add("collected");
+      const pts = Number(el.dataset.points);
+      score += pts;
+      collected++;
+      scoreEl.textContent = score;
+      collectedEl.textContent = collected;
+      showFloat(el, pts);
+      setTimeout(() => el.remove(), 400);
+      if (collected >= TOTAL) showOverlay();
+    }
+
+    function showFloat(el, pts) {
+      const f = document.createElement("div");
+      f.className = "float-text";
+      f.innerHTML = `+${pts}`;
+      f.style.left = el.style.left;
+      f.style.top = el.style.top;
+      game.appendChild(f);
+      requestAnimationFrame(() => {
+        f.style.transform = "translateY(-50px)";
+        f.style.opacity = "0";
+      });
+      setTimeout(() => f.remove(), 800);
+    }
+
+    function showOverlay() {
+      overlay.classList.add("show");
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      overlay.classList.remove("show");
+      game.innerHTML = "";
+      score = 0;
+      collected = 0;
+      scoreEl.textContent = score;
+      collectedEl.textContent = collected;
+      spawnTrash();
+    });
+
+    spawnTrash();
+  </script>
+</body>
+</html>
